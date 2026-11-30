@@ -98,5 +98,13 @@ jobs:
         with:
           install-playwright: 'true'
 
+      # vite-plugin-mkcert uses mkcert from PATH; without one it asks the GitHub API for the latest
+      # release, which is rate-limited on shared runners and fails the dev server start.
+      - name: Install mkcert
+        run: |
+          sudo curl -fsSL -o /usr/local/bin/mkcert https://github.com/FiloSottile/mkcert/releases/download/v1.4.4/mkcert-v1.4.4-linux-amd64
+          sudo chmod +x /usr/local/bin/mkcert
+          mkcert -version
+
       - name: Run end-to-end tests
         run: pnpm test:e2e
