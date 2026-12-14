@@ -189,19 +189,23 @@ export const canonicalNames = (pool: CardPool, q: SearchQuery): SearchQuery => {
 };
 
 /** Exact or unambiguous name (see lookupCard) from the pool, else fuzzy suggestions. */
+/** "Did you mean" English cards for a name that didn't resolve. */
+export const suggestCardNames = async (db: Db, name: string): Promise<{ id: number; name: string }[]> => {
+  const { data } = await db.rpc('search_cards', { card_name: name.trim() });
+  const seen = new Set<number>();
+  return (data ?? [])
+    .filter((r) => r.language === 'en' && !seen.has(r.id) && seen.add(r.id))
+    .slice(0, 6)
+    .map((r) => ({ id: r.id, name: currentCardName(r.name) }));
+};
+
 export const resolveTarget = async (db: Db, pool: CardPool, t: QueryTarget | null, matcher: RuleMatcher, key: string): Promise<ResolvedTarget> => {
   if (!t) return { kind: 'none' };
   if (isNamedCard(t)) {
     if (t.card === SELF) return { kind: 'self' };
     const card = lookupCard(pool, t.card);
     if (card) return { kind: 'card', card };
-    const { data } = await db.rpc('search_cards', { card_name: t.card.trim() });
-    const seen = new Set<number>();
-    const suggestions = (data ?? [])
-      .filter((r) => r.language === 'en' && !seen.has(r.id) && seen.add(r.id))
-      .slice(0, 6)
-      .map((r) => ({ id: r.id, name: currentCardName(r.name) }));
-    return { kind: 'unknown', name: t.card, suggestions };
+    return { kind: 'unknown', name: t.card, suggestions: await suggestCardNames(db, t.card) };
   }
   const rule = targetToRule(t, makeNameResolver(pool.names)).rule;
   const cards = pool.cards.filter((c) => matcher.matches(rule, c));
