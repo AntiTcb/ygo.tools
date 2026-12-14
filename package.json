@@ -44,7 +44,7 @@
     "effect-search:find-leaks": "dotenv -e .env.local -- tsx scripts/effect-search/find-leaks.ts"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261208.1",
+    "@cloudflare/workers-types": "^5.20261209.1",
     "@iconify-json/clarity": "^1.2.4",
     "@iconify-json/fa-solid": "^1.2.2",
     "@iconify-json/fa6-regular": "^1.2.4",
@@ -54,7 +54,7 @@
     "@iconify-json/vscode-icons": "^1.2.105",
     "@macfja/svelte-persistent-store": "^2.4.2",
     "@photostructure/tz-lookup": "^11.8.0",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@skeletonlabs/skeleton": "^5.0.7",
     "@skeletonlabs/skeleton-svelte": "^5.0.7",
     "@supabase/ssr": "^0.12.7",
@@ -97,7 +97,7 @@
     "vite": "^8.3.5",
     "vite-plugin-mkcert": "^2.1.0",
     "vitest": "^5.1.2",
-    "wrangler": "^4.172.1",
+    "wrangler": "^4.173.1",
     "zod": "^4.6.7"
   },
   "engines": {
