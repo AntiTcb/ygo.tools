@@ -59,7 +59,7 @@
     "@skeletonlabs/skeleton-svelte": "^5.0.7",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
-    "@sveltejs/adapter-cloudflare": "^8.0.4",
+    "@sveltejs/adapter-cloudflare": "^10.0.1",
     "@sveltejs/enhanced-img": "^1.0.1",
     "@sveltejs/kit": "^3.5.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
