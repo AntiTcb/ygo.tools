@@ -140,11 +140,11 @@ export const clauses = (snippet: string): string[] => {
   // Quoted names keep their punctuation ("T.G. Striker", "Number C39: Utopia Ray"): swapped for
   // private-use characters while splitting.
   const PUNCT = '.:;';
-  const MASKS = '';
+  const MASKS = '\uE000\uE001\uE002';
   const masked = snippet.replace(/"[^"\n]*"/g, (q) => q.replace(/[.:;]/g, (ch) => MASKS[PUNCT.indexOf(ch)]!));
   return masked
     .split(/\.(?=\s|$)|[;:●\n]|,\s*(?=then\b|also\b|and if you do\b)/i)
-    .map((c) => c.replace(/[-]/g, (ch) => PUNCT[MASKS.indexOf(ch)]!).trim())
+    .map((c) => c.replace(/[\uE000-\uE002]/g, (ch) => PUNCT[MASKS.indexOf(ch)]!).trim())
     .filter(Boolean);
 };
 
