@@ -3875,6 +3875,40 @@ describe('Modifiers:', () => {
   });
 });
 
+describe('[09] picks the value of the side whose option applies:', () => {
+  const monster = (atk: number) => ({ atk, def: 0, position: 'ATK' as const, hasPiercing: false });
+
+  test('ignores a value left over on the other side when its option is off', () => {
+    damageCalc.attackingMonster = monster(1000);
+    damageCalc.defendingMonster = monster(3000);
+    Object.assign(damageCalc.playerAModifiers, { battleDamageBecomesSpecificValue: true, specificValue: 100, specificValueInflictType: 'take' });
+    damageCalc.playerBModifiers.specificValue = 700;
+    expect(damageCalc.battleResult.playerA.battleDamage).toBe(100);
+  });
+
+  test("ignores the other side's value when its option does not cover this damage", () => {
+    damageCalc.attackingMonster = monster(3000);
+    damageCalc.defendingMonster = monster(1000);
+    Object.assign(damageCalc.playerAModifiers, { battleDamageBecomesSpecificValue: true, specificValue: 700, specificValueInflictType: 'take' });
+    Object.assign(damageCalc.playerBModifiers, { battleDamageBecomesSpecificValue: true, specificValue: 100, specificValueInflictType: 'take' });
+    expect(damageCalc.battleResult.playerB.battleDamage).toBe(100);
+  });
+
+  test.each([
+    [1000, 3000, 'playerA'],
+    [3000, 1000, 'playerB'],
+  ] as const)('deal/take covers both directions (%i ATK vs %i ATK)', (attack, defend, loser) => {
+    damageCalc.attackingMonster = monster(attack);
+    damageCalc.defendingMonster = monster(defend);
+    Object.assign(damageCalc.playerAModifiers, {
+      battleDamageBecomesSpecificValue: true,
+      specificValue: 100,
+      specificValueInflictType: 'deal/take',
+    });
+    expect(damageCalc.battleResult[loser].battleDamage).toBe(100);
+  });
+});
+
 beforeEach(() => {
   damageCalc = createDamageCalculator();
 });

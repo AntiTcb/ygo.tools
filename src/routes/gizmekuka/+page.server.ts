@@ -12,7 +12,7 @@ export const load: PageServerLoad = async ({ locals }) => {
       .eq('language', 'en')
       .not('frame_type_id', 'in', `(${GIZMEK_UKA_EXCLUDED_FRAME_TYPE_IDS.join(',')})`),
     locals.supabase.from('neuron_monster_types').select('id,name').eq('language', 'en'),
-    locals.supabase.from('neuron_card_frame_types').select('id,name').eq('language', 'en'),
+    locals.supabase.from('neuron_complex_frame_types').select('id,name').eq('language', 'en'),
   ]);
 
   if (cardsRes.error) {
@@ -21,7 +21,7 @@ export const load: PageServerLoad = async ({ locals }) => {
   }
 
   if (monsterTypesRes.error) console.error('neuron_monster_types', monsterTypesRes.error);
-  if (cardFrameTypesRes.error) console.error('neuron_card_frame_types', cardFrameTypesRes.error);
+  if (cardFrameTypesRes.error) console.error('neuron_complex_frame_types', cardFrameTypesRes.error);
 
   const tokenFrameTypeIds = new Set((cardFrameTypesRes.data ?? []).filter((row) => isTokenFrameName(row.name)).map((row) => row.id));
 

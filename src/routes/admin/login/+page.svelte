@@ -17,6 +17,7 @@
         <input class="input text-sm" type="password" name="password" autocomplete="current-password" required autofocus />
       </label>
       {#if form?.wrong}<p class="text-error-500 text-sm">Wrong password.</p>{/if}
+      {#if form?.limited}<p class="text-error-500 text-sm">Too many attempts. Wait a minute and try again.</p>{/if}
       <button class="btn preset-filled-primary-500 btn-sm" type="submit">Sign in</button>
     </form>
   {/if}

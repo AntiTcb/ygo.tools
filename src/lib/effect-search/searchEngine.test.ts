@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CardFilterRow } from '../db/cardFilterEval';
 import type { ComplexFrameTypeRow } from '../db/cardFilterRule';
 import type { CardPool, PoolCard } from './db';
-import { classify, namedCardsIn, RuleMatcher, targetSpecificity, type ResolvedTarget } from './searchEngine';
+import { addReason, classify, namedCardsIn, RuleMatcher, targetSpecificity, type Reason, type ResolvedTarget } from './searchEngine';
 import { buildNameIndex } from './store';
 import { targetToRule } from './targetRule';
 import type { Target } from './tagSchema';
@@ -124,6 +124,36 @@ describe('classify', () => {
   it('gives "match" when the query has no target, and nothing for unknown names', () => {
     expect(classify({ kind: 'none' }, effect({ attributes: ['FIRE'] }), matcher)).toBe('match');
     expect(classify({ kind: 'unknown', name: 'Toadaly', suggestions: [] }, effect(null), matcher)).toBeNull();
+  });
+});
+
+describe('addReason', () => {
+  const reason = (effectId: number, tier: Reason['tier'], specificity: number, why = 'x'): Reason => ({
+    effectId,
+    tier,
+    specificity,
+    why,
+    note: null,
+  });
+
+  it('keeps the best tier only, most specific first, at most three', () => {
+    const byCard = new Map<number, Reason[]>();
+    const reasons = [
+      reason(1, 'unrestricted', 0),
+      reason(2, 'property', 1),
+      reason(3, 'unrestricted', 0),
+      reason(4, 'property', 3),
+      reason(5, 'property', 2),
+      reason(6, 'property', 1),
+    ];
+    for (const r of reasons) addReason(byCard, 7, r);
+    expect(byCard.get(7)!.map((r) => r.effectId)).toEqual([4, 5, 2]);
+  });
+
+  it('shows the same description of one effect once', () => {
+    const byCard = new Map<number, Reason[]>();
+    for (const r of [reason(1, 'match', 0), reason(1, 'match', 0), reason(1, 'match', 0, 'y')]) addReason(byCard, 7, r);
+    expect(byCard.get(7)!.map((r) => r.why)).toEqual(['x', 'y']);
   });
 });
 

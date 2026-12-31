@@ -194,6 +194,17 @@ describe('geocoding pipeline', () => {
     expect(outcome('mx2')).toBe('untouched');
   });
 
+  it('keeps free results when Mapbox fails, and leaves the rest pending', async () => {
+    const { db, outcome } = fakeDb([venue('mx1', 'Mexico'), venue('mx2', 'Mexico')]);
+    const calls: Calls = { census: 0, nominatim: [], mapbox: [] };
+    const answers = fakeFetch({ nominatim: ['mx1'] }, calls);
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes('mapbox') ? new Response('bad token', { status: 401 }) : answers(input, init)) as typeof fetch;
+    await geocodePendingVenues(db, { ...baseConfig, fetcher });
+    expect(outcome('mx1')).toBe('ok:nominatim');
+    expect(outcome('mx2')).toBe('untouched');
+  });
+
   it('marks venues failed after the free providers when Mapbox is disabled', async () => {
     const { db, outcome } = fakeDb([venue('mx1', 'Mexico')]);
     const calls: Calls = { census: 0, nominatim: [], mapbox: [] };

@@ -46,6 +46,13 @@ describe('compileRegex', () => {
     expect(r.regex.test('Negate the activation')).toBe(true);
   });
 
+  it('drops g and y, which would make test() skip every other match', () => {
+    const r = compileRegex('/destroy/gy', '');
+    if (!r.ok) throw new Error(r.error);
+    expect(r.flags).toBe('');
+    expect([1, 2, 3].map(() => r.regex.test('destroy it'))).toEqual([true, true, true]);
+  });
+
   it('supports alternate delimiters', () => {
     const r = compileRegex('~foo~i', '');
     expect(r.ok).toBe(true);
