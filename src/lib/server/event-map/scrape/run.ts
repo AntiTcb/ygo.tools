@@ -117,7 +117,8 @@ export const runScrape = async (env: ScrapeEnv, opts: ScrapeOptions = {}): Promi
   }
 };
 
-const writeEvents = async (DB: D1Database, events: ScrapedEvent[], stamp: string) => {
+/** Upserts scraped venues and events (exported for tests). */
+export const writeEvents = async (DB: D1Database, events: ScrapedEvent[], stamp: string) => {
   const venues = new Map<string, ScrapedVenue>();
   for (const e of events) if (e.venue) venues.set(e.venue.id, e.venue);
 
@@ -143,6 +144,7 @@ const writeEvents = async (DB: D1Database, events: ScrapedEvent[], stamp: string
 			source_url, last_seen_at)
 		VALUES (?1, ?2, ?3, ?4, ?5, ?21, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
 		ON CONFLICT (id) DO UPDATE SET
+			region = excluded.region, venue_id = excluded.venue_id, is_remote = excluded.is_remote,
 			host = excluded.host, date = excluded.date, end_date = excluded.end_date,
 			start_time = excluded.start_time, tz_note = excluded.tz_note,
 			formats = excluded.formats, remote_url = excluded.remote_url, state = excluded.state,

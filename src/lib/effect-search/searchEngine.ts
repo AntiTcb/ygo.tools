@@ -346,6 +346,34 @@ const makeRuleCheck = (t: Target, pool: CardPool, matcher: RuleMatcher) => {
   return (c: PoolCard) => matcher.matches(rule, c);
 };
 
+export type Reason = { effectId: number; tier: Tier; specificity: number; why: string; note: string | null };
+
+/** Reasons shown per card. */
+const MAX_REASONS = 3;
+
+/**
+ * Keeps a card's best tier only, with that tier's most specific distinct reasons. A broad query matches millions of
+ * (card, action) pairs, more than a Worker's memory holds, so the rest is dropped as it comes in.
+ */
+export const addReason = (byCard: Map<number, Reason[]>, cardId: number, r: Reason): void => {
+  const kept = byCard.get(cardId);
+  const worse = kept ? rank(r.tier) - rank(kept[0]!.tier) : -1;
+  if (worse > 0) return;
+  if (!kept || worse < 0) {
+    byCard.set(cardId, [r]);
+    return;
+  }
+  // One effect can hold several matching actions with the same description; show each reason once.
+  const same = kept.findIndex((k) => k.effectId === r.effectId && k.why === r.why && k.note === r.note);
+  if (same >= 0) {
+    if (kept[same]!.specificity >= r.specificity) return;
+    kept.splice(same, 1);
+  }
+  const at = kept.findIndex((k) => k.specificity < r.specificity);
+  kept.splice(at < 0 ? kept.length : at, 0, r);
+  if (kept.length > MAX_REASONS) kept.pop();
+};
+
 /** Runs a parsed query against the stored tags, then filters, sorts and pages the results per `view`. */
 export const runSearch = async (db: Db, query: SearchQuery, view: ResultView = parseView(new URLSearchParams())): Promise<SearchResponse> => {
   const pool = await getCardPool(db);
@@ -367,8 +395,7 @@ export const runSearch = async (db: Db, query: SearchQuery, view: ResultView = p
   const filterRule = query.card_filter ? targetToRule(query.card_filter, makeNameResolver(pool.names)).rule : null;
   const passesFilter = (card: PoolCard) => !filterRule || matcher.matches(filterRule, card);
 
-  type Found = { cardId: number; effectId: number; tier: Tier; specificity: number; why: string; note: string | null };
-  const found: Found[] = [];
+  const byCard = new Map<number, Reason[]>();
   /** "cards" mode: cards that match without any effect to show. */
   const plain: number[] = [];
 
@@ -449,18 +476,19 @@ export const runSearch = async (db: Db, query: SearchQuery, view: ResultView = p
       const why = `${owners.length > 1 ? `${currentCardName(owner.name)}: ` : ''}${describeAction(a)}`;
       const note = a.contextual ? a.context_note : null;
       const specificity = targetSpecificity(a.target as Target | null);
-      const push = (cardId: number, tier: Tier) => found.push({ cardId, effectId: a.effect_id, tier, specificity, why, note });
+      const reason = (tier: Tier): Reason => ({ effectId: a.effect_id, tier, specificity, why, note });
       if (a.is_self) {
-        if (baseIds.has(owner.id)) push(owner.id, 'self');
+        if (baseIds.has(owner.id)) addReason(byCard, owner.id, reason('self'));
         continue;
       }
-      for (const id of a.name_refs) if (baseIds.has(id)) push(id, 'name');
+      for (const id of a.name_refs) if (baseIds.has(id)) addReason(byCard, id, reason('name'));
       const rule = a.target_rule as RuleNode | null;
       // An action on named cards only ("Special Summon 1 "Toadally Awesome"") affects nothing else.
       if (!rule && a.name_refs.length) continue;
       const tier: Tier = !rule || specificity === 0 ? 'unrestricted' : a.contextual ? 'contextual' : 'property';
       const zones = a.from_zones.map((z) => zoneTerm.get(z) ?? '?');
-      for (const c of matching(rule, zones)) if (c.id !== owner.id && !a.name_refs.includes(c.id)) push(c.id, tier);
+      const shared = reason(tier);
+      for (const c of matching(rule, zones)) if (c.id !== owner.id && !a.name_refs.includes(c.id)) addReason(byCard, c.id, shared);
     }
   } else if (query.mode === 'does') {
     const rows = await fetchActions(null);
@@ -475,8 +503,7 @@ export const runSearch = async (db: Db, query: SearchQuery, view: ResultView = p
         matcher,
       );
       if (!tier) continue;
-      found.push({
-        cardId: a.card_id,
+      addReason(byCard, a.card_id, {
         effectId: a.effect_id,
         tier,
         specificity,
@@ -542,8 +569,7 @@ export const runSearch = async (db: Db, query: SearchQuery, view: ResultView = p
         subject: r.subject as Target | null,
         cause_card: r.cause_card as Target | null,
       } as unknown as TagTrigger;
-      found.push({
-        cardId: r.card_id,
+      addReason(byCard, r.card_id, {
         effectId: r.effect_id,
         tier,
         specificity: targetSpecificity(r.subject as Target | null) + targetSpecificity(r.cause_card as Target | null),
@@ -553,27 +579,8 @@ export const runSearch = async (db: Db, query: SearchQuery, view: ResultView = p
     }
   }
 
-  // Best tier per card, with that tier's effects as the reasons.
-  const byCard = new Map<number, Found[]>();
-  for (const f of found) {
-    const fs = byCard.get(f.cardId);
-    if (fs) fs.push(f);
-    else byCard.set(f.cardId, [f]);
-  }
   const ranked = [...byCard.entries()]
-    .map(([cardId, fs]): { cardId: number; tier: Tier; specificity: number; effects: Found[] } => {
-      const best = fs.reduce((b, f) => (rank(f.tier) < rank(b) ? f.tier : b), fs[0]!.tier);
-      // One effect can hold several matching actions with the same description; show each reason once.
-      const seen = new Set<string>();
-      const effects = fs
-        .filter((f) => f.tier === best)
-        .sort((x, y) => y.specificity - x.specificity)
-        .filter((f) => {
-          const key = `${f.effectId}|${f.why}|${f.note ?? ''}`;
-          return !seen.has(key) && Boolean(seen.add(key));
-        });
-      return { cardId, tier: best, specificity: effects[0]!.specificity, effects };
-    })
+    .map(([cardId, effects]) => ({ cardId, tier: effects[0]!.tier, specificity: effects[0]!.specificity, effects }))
     .concat(plain.map((cardId) => ({ cardId, tier: 'match' as Tier, specificity: 0, effects: [] })))
     // Within a tier, narrower targets first: "Special Summon 1 Aqua monster" before "1 monster".
     .sort(
@@ -590,7 +597,7 @@ export const runSearch = async (db: Db, query: SearchQuery, view: ResultView = p
   );
   const { items: shown, ...pageInfo } = applyView(ranked, (r) => viewCards.get(r.cardId)!, view);
 
-  const effectIds = [...new Set(shown.flatMap((r) => r.effects.slice(0, 3).map((e) => e.effectId)))];
+  const effectIds = [...new Set(shown.flatMap((r) => r.effects.map((e) => e.effectId)))];
   const snippets = new Map<number, string>();
   for (let i = 0; i < effectIds.length; i += 200) {
     const { data, error } = await db
@@ -609,7 +616,7 @@ export const runSearch = async (db: Db, query: SearchQuery, view: ResultView = p
     hits: shown.map((r) => ({
       card: { id: r.cardId, name: viewCards.get(r.cardId)!.name, typeLine: cardTypeLine(pool.byId.get(r.cardId)!, pool.frameNames) },
       tier: r.tier,
-      reasons: r.effects.slice(0, 3).map((e) => ({ snippet: snippets.get(e.effectId) ?? '', why: e.why, note: e.note })),
+      reasons: r.effects.map((e) => ({ snippet: snippets.get(e.effectId) ?? '', why: e.why, note: e.note })),
     })),
   };
 };

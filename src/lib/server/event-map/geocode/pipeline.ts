@@ -100,7 +100,14 @@ export const geocodePendingVenues = async (DB: D1Database, config: GeocodeConfig
     const candidates = venues.filter((v) => !hits.has(v.id) && nominatimTried.has(v.id) && !v.mapbox_attempted);
     for (let i = 0; i < candidates.length; i += GEOCODE_BATCH_SIZE) {
       const chunk = candidates.slice(i, i + GEOCODE_BATCH_SIZE);
-      const coords = await geocodeBatch(chunk, config.mapboxToken!, fetcher);
+      let coords;
+      try {
+        coords = await geocodeBatch(chunk, config.mapboxToken!, fetcher);
+      } catch (err) {
+        // Keep what's been found so far; the rest stay pending for the next run.
+        console.warn('Mapbox geocoding failed; stopping for this run', err);
+        break;
+      }
       chunk.forEach((v, j) => {
         mapboxTried.add(v.id);
         record('mapbox')(v.id, coords[j] ?? null);
