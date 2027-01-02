@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CardFilterRow } from '../db/cardFilterEval';
 import type { ComplexFrameTypeRow } from '../db/cardFilterRule';
-import type { CardPool, PoolCard } from './db';
-import { addReason, classify, namedCardsIn, RuleMatcher, targetSpecificity, type Reason, type ResolvedTarget } from './searchEngine';
+import type { CardPool, Db, PoolCard } from './db';
+import { addReason, classify, getCardPool, namedCardsIn, RuleMatcher, targetSpecificity, type Reason, type ResolvedTarget } from './searchEngine';
 import { buildNameIndex } from './store';
 import { targetToRule } from './targetRule';
 import type { Target } from './tagSchema';
@@ -187,5 +187,20 @@ describe('namedCardsIn', () => {
   it('reads a shortened name after "like"', () => {
     expect(names('cards like ash blossom')).toEqual(['Ash Blossom & Joyous Spring']);
     expect(names('cards that draw 2')).toEqual([]);
+  });
+});
+
+describe('getCardPool', () => {
+  /** A client whose every query chain resolves to `result`. */
+  const fakeDb = (result: Promise<unknown>) => {
+    const chain: unknown = new Proxy({}, { get: (_, key) => (key === 'then' ? result.then.bind(result) : () => chain) });
+    return { from: () => chain } as unknown as Db;
+  };
+
+  it('does not make later requests wait on a load that never settles', async () => {
+    void getCardPool(fakeDb(Promise.race([]))); // the request that started this load was cancelled
+    const pool = await getCardPool(fakeDb(Promise.resolve({ data: [], error: null })));
+    expect(pool.cards).toEqual([]);
+    expect(await getCardPool(fakeDb(Promise.race([])))).toBe(pool);
   });
 });
