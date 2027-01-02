@@ -34,21 +34,17 @@ const parserClient = (): ChatClient | null => {
 };
 
 // The vocabulary changes rarely; rebuild the prompt at most every 10 minutes per isolate.
+// Holds the built prompt, never the pending promise (see getCardPool).
 let promptCache: {
   at: number;
-  value: Promise<{ systemPrompt: string; jsonSchema: Record<string, unknown>; vocab: Awaited<ReturnType<typeof loadVocab>>['vocab'] }>;
+  value: { systemPrompt: string; jsonSchema: Record<string, unknown>; vocab: Awaited<ReturnType<typeof loadVocab>>['vocab'] };
 } | null = null;
 const PROMPT_TTL_MS = 10 * 60 * 1000;
 
-const parserPrompt = (db: Db) => {
+const parserPrompt = async (db: Db) => {
   if (!promptCache || Date.now() - promptCache.at > PROMPT_TTL_MS) {
-    const value = loadVocab(db).then(({ prompt, vocab }) => ({
-      systemPrompt: buildParserPrompt(prompt),
-      jsonSchema: buildParserJsonSchema(vocab),
-      vocab,
-    }));
-    promptCache = { at: Date.now(), value };
-    value.catch(() => (promptCache = null));
+    const { prompt, vocab } = await loadVocab(db);
+    promptCache = { at: Date.now(), value: { systemPrompt: buildParserPrompt(prompt), jsonSchema: buildParserJsonSchema(vocab), vocab } };
   }
   return promptCache.value;
 };

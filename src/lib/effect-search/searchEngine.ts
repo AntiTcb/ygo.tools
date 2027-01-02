@@ -20,14 +20,12 @@ const combine = (a: Tier, b: Tier): Tier => (a === 'match' ? b : rank(a) >= rank
 // ---------------------------------------------------------------------------
 
 const POOL_TTL_MS = 60 * 60 * 1000;
-let poolCache: { pool: Promise<CardPool>; at: number } | null = null;
+// Holds the loaded pool, never the pending promise: on Workers a promise can't settle once the request that
+// created it ends, so a cancelled first load would fail every later request on the isolate.
+let poolCache: { pool: CardPool; at: number } | null = null;
 
-export const getCardPool = (db: Db): Promise<CardPool> => {
-  if (!poolCache || Date.now() - poolCache.at > POOL_TTL_MS) {
-    const pool = loadCardPool(db);
-    poolCache = { pool, at: Date.now() };
-    pool.catch(() => (poolCache = null));
-  }
+export const getCardPool = async (db: Db): Promise<CardPool> => {
+  if (!poolCache || Date.now() - poolCache.at > POOL_TTL_MS) poolCache = { pool: await loadCardPool(db), at: Date.now() };
   return poolCache.pool;
 };
 
