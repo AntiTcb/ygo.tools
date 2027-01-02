@@ -66,6 +66,24 @@ test.describe('/database card search', () => {
     await expect(page.getByTestId('database-card').first()).toBeVisible();
   });
 
+  test('ignore case toggle finds sentence-start text and survives a reload', async ({ page }) => {
+    await gotoDatabase(page);
+    const rebound = page.getByTestId('database-card-name').filter({ hasText: /^\s*Rebound\s*$/ });
+    await page.getByTestId('database-search-name').fill('Rebound');
+    await expect(rebound).toHaveCount(1);
+    await page.getByTestId('database-search-effect').fill('negate that effect');
+    await expect(rebound).toHaveCount(0);
+
+    await page.getByTestId('database-search-effect-ignore-case').check();
+    await expect(rebound).toHaveCount(1);
+
+    await page.waitForURL(/_data=/);
+    await page.waitForTimeout(1000);
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByTestId('database-search-effect-ignore-case')).toBeChecked();
+    await expect(rebound).toHaveCount(1);
+  });
+
   test('regex effect search validates pattern and can match', async ({ page }) => {
     await gotoDatabase(page);
     await page.getByTestId('database-search-effect-regex').click();

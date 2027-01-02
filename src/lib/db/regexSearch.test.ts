@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { compileRegex, normalizeRegexFlags, toggleRegexFlag } from './regexSearch';
+import { compileRegex, matchesText, normalizeRegexFlags, toggleRegexFlag } from './regexSearch';
+
+describe('matchesText', () => {
+  const text = 'to the hand: Negate that effect, and if you do';
+
+  it('ignores case in plain-text mode only when the i flag is set', () => {
+    expect(matchesText(text, 'negate that effect', false, null, '')).toBe(false);
+    expect(matchesText(text, 'negate that effect', false, null, 'i')).toBe(true);
+    expect(matchesText(text, 'NEGATE that effect', false, null, 'i')).toBe(true);
+    expect(matchesText(text, 'destroy', false, null, 'i')).toBe(false);
+  });
+
+  it('matches everything for an empty needle and nothing for an invalid regex', () => {
+    expect(matchesText(text, '', false, null, '')).toBe(true);
+    expect(matchesText(text, '(', true, null, '')).toBe(false);
+  });
+});
 
 describe('normalizeRegexFlags', () => {
   it('keeps valid unique flags in order of first appearance', () => {

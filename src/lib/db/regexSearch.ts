@@ -36,6 +36,14 @@ export const compileRegex = (str: string, extraFlags: string): CompiledRegex => 
   }
 };
 
+/** Plain-text mode shares the regex `i` flag, so "ignore case" carries over when switching modes. */
+export const matchesText = (haystack: string, needle: string, useRegex: boolean, regex: RegExp | null, flags: string): boolean => {
+  if (!needle) return true;
+  if (useRegex) return regex ? regex.test(haystack) : false;
+  if (normalizeRegexFlags(flags).includes('i')) return haystack.toLowerCase().includes(needle.toLowerCase());
+  return haystack.includes(needle);
+};
+
 export const toggleRegexFlag = (flags: string, flag: string): string => {
   const set = new Set(normalizeRegexFlags(flags));
   if (set.has(flag)) set.delete(flag);

@@ -71,7 +71,9 @@
       <span
         class="text-primary-600-400 flex min-w-6 items-start px-1.5 pt-2 text-xs select-none"
         title={delimiterActive ? 'Flags come from the /pattern/flags form' : 'Active flags'}
-        aria-hidden="true">{delimiterActive ? '…' : activeFlags || ''}</span>
+        aria-hidden="true">
+        {delimiterActive ? '…' : activeFlags || ''}
+      </span>
     </div>
 
     <div class="flex flex-wrap items-center gap-1.5" class:opacity-40={delimiterActive}>
@@ -110,6 +112,14 @@
     {/if}
   {:else}
     <textarea class="textarea min-h-18 w-full resize-y text-sm" data-testid={testIdPrefix} bind:value={pattern} {placeholder} {rows}></textarea>
-    <p class="text-xs opacity-60">Plain substring match (case-sensitive).</p>
+    <label class="flex items-center gap-2 self-start text-xs">
+      <input
+        class="checkbox"
+        type="checkbox"
+        data-testid="{testIdPrefix}-ignore-case"
+        checked={activeFlags.includes('i')}
+        onchange={() => (flags = toggleRegexFlag(flags, 'i'))} />
+      Ignore case
+    </label>
   {/if}
 </div>
