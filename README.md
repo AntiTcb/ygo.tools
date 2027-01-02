@@ -37,6 +37,10 @@ You can preview the production build with `npm run preview`.
 
 > To deploy your app, you may need to install an [adapter](https://kit.svelte.dev/docs/adapters) for your target environment.
 
+## Versioning
+
+The version in the header is computed at build time (`vite.config.ts`), so nobody bumps it by hand. It starts from `version` in `package.json` and adds one bump per commit on `main` since that line last changed: `feat` is a minor bump, a breaking change (`feat!:`) is a major one (minor before 1.0.0), and anything else is a patch. Squash-merge PRs with a conventional title. To jump to a specific version such as 1.0.0, edit `package.json`; counting restarts from there.
+
 ## Event Map (`/event-map`)
 
 Yu-Gi-Oh! Regionals, OTS Championships and YCS events on a calendar (FullCalendar) and map (Mapbox), with filters, driving directions and calendar export. The region is a query param: `/event-map` (North America) or `/event-map?region=latam`.
