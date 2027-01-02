@@ -7,7 +7,7 @@
   import { isStatFilterEmpty, resolveVirtualRuleTree } from '#lib/db/cardFilterResolve.js';
   import { validateRuleLimits, type RuleNode } from '#lib/db/cardFilterRule.js';
   import { buildCardStatLine } from '#lib/db/cardStatDisplay.js';
-  import { compileRegex } from '#lib/db/regexSearch.js';
+  import { compileRegex, matchesText } from '#lib/db/regexSearch.js';
   import { searchSbCards } from '#lib/rpc/searchSupabaseCards.remote.js';
   import { useSearchParams } from 'runed/kit';
   import { untrack } from 'svelte';
@@ -177,12 +177,6 @@
     return { speciesById, frameById };
   });
 
-  const matchesTextSlice = (haystack: string, needle: string, useRegex: boolean, regex: RegExp | null): boolean => {
-    if (!needle) return true;
-    if (useRegex) return regex ? regex.test(haystack) : false;
-    return haystack.includes(needle);
-  };
-
   const toRow = (card: Card): CardFilterRow => ({
     id: card.id,
     atk: card.atk,
@@ -245,8 +239,14 @@
     return cardList
       .filter((card) => {
         const matchesName = nameActive ? cardNameIds.includes(card.id) : true;
-        const matchesFx = matchesTextSlice(card.effect_text ?? '', search.effectText, search.regexEffectSearch, regexEffect);
-        const matchesPend = matchesTextSlice(card.pendulum_text ?? '', search.pendulumText, search.regexPendulumSearch, regexPendulum);
+        const matchesFx = matchesText(card.effect_text ?? '', search.effectText, search.regexEffectSearch, regexEffect, search.regexEffectFlags);
+        const matchesPend = matchesText(
+          card.pendulum_text ?? '',
+          search.pendulumText,
+          search.regexPendulumSearch,
+          regexPendulum,
+          search.regexPendulumFlags,
+        );
         const matchesStat = statActive ? (statIdSet?.has(card.id) ?? false) : true;
         return matchesName && matchesFx && matchesPend && matchesStat;
       })
@@ -353,8 +353,9 @@
         <img class="aspect-6/8.5 max-h-60" src={artworks.getArtwork(card.id)?.bestArt} alt={card.name} />
       </button>
       <article class="flex w-full grow flex-col gap-1">
-        <button type="button" class="cursor-copy text-center text-sm font-bold" data-testid="database-card-name" onclick={() => copy(card.name)}
-          >{card.name}</button>
+        <button type="button" class="cursor-copy text-center text-sm font-bold" data-testid="database-card-name" onclick={() => copy(card.name)}>
+          {card.name}
+        </button>
 
         <div class="text-center text-xs leading-snug opacity-85" data-testid="database-card-stats">
           {#if stats.attribute || stats.typeLine}
